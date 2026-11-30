@@ -14,6 +14,7 @@ from psycopg2 import DataError, IntegrityError
 
 from app.utils.logger import get_logger
 from app.firebase.client import FirebaseClient
+from app.connectors.firebase import FirebaseConnector
 from app.firebase.pagination import iter_pages, last_key, window_start, validate_key
 from app.config.config import config
 from app.transformer.normalize import (
@@ -62,6 +63,7 @@ class ETLWorker:
         self.logger = get_logger()
         self.page_size = config.ETL_PAGE_SIZE
         self.lookback_records = config.ETL_LOOKBACK_RECORDS
+        self.db_batch_size = config.ETL_DB_BATCH_SIZE
 
     def _process(
         self,
@@ -105,7 +107,12 @@ class ETLWorker:
                             break
             if not durable:
                 continue
-            for page in iter_pages(reference, self.page_size, after=checkpoint, end=horizon):
+            connector = FirebaseConnector(
+                reference, source, device_id, horizon=horizon, page_reader=iter_pages,
+            )
+            cursor = {"last_key": checkpoint} if checkpoint is not None else None
+            for acquired in connector.pages(cursor=cursor, page_size=self.page_size):
+                page = {row.record_key: row.payload for row in acquired.records}
                 counts, durable = self._persist_page(
                     source, device_id, page, normalize, id_field, repository,
                 )
@@ -131,6 +138,20 @@ class ETLWorker:
         return self._persist_page(source, device_id, unseen, normalize, id_field, repository)
 
     def _persist_page(self, source, device_id, registros, normalize, id_field, repository):
+        """Limita a transação sem mudar a fronteira do checkpoint da página."""
+        totals = [0, 0, 0, 0]
+        items = list(registros.items())
+        for offset in range(0, len(items), self.db_batch_size):
+            batch = dict(items[offset:offset + self.db_batch_size])
+            counts, durable = self._persist_batch(
+                source, device_id, batch, normalize, id_field, repository,
+            )
+            totals = [a + b for a, b in zip(totals, counts)]
+            if not durable:
+                return tuple(totals), False
+        return tuple(totals), True
+
+    def _persist_batch(self, source, device_id, registros, normalize, id_field, repository):
         """Retorna contagens e confirmação de durabilidade; nunca move cursor."""
         recebidos = 0
         inseridos = 0

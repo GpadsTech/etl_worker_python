@@ -18,6 +18,7 @@ class TestBatchRepository(unittest.TestCase):
             self.database.connect.return_value.cursor.return_value.__enter__.return_value
         )
         self.repository = SensorRepository(self.database)
+        self.cursor.rowcount = 0
         self.execute_patch = patch("app.repository.base.execute_values")
         self.execute = self.execute_patch.start()
         self.addCleanup(self.execute_patch.stop)
@@ -33,10 +34,9 @@ class TestBatchRepository(unittest.TestCase):
         self.assertEqual(self.repository.insert_many([]), 0)
         self.database.connect.assert_not_called()
 
-    def test_multiple_pages_count_returned_rows_and_commit_once(self):
-        self.cursor.fetchall.side_effect = [
-            [("id",)] * BATCH_SIZE, [("id",)] * 2,
-        ]
+    def test_multiple_pages_count_inserted_rows_without_returning_and_commit_once(self):
+        counts = iter((BATCH_SIZE, 2))
+        self.execute.side_effect = lambda *args, **kwargs: setattr(self.cursor, "rowcount", next(counts))
         self.assertEqual(
             self.repository.insert_many(self.objects(BATCH_SIZE + 3)),
             BATCH_SIZE + 2,
@@ -47,6 +47,8 @@ class TestBatchRepository(unittest.TestCase):
             self.assertEqual(call.kwargs["page_size"], size)
             self.assertIn("ON CONFLICT (sensor_id, firebase_id)", call.args[1])
             self.assertIn("DO NOTHING", call.args[1])
+            self.assertNotIn("RETURNING", call.args[1])
+        self.cursor.fetchall.assert_not_called()
         self.database.commit.assert_called_once()
         self.database.rollback.assert_not_called()
 
@@ -67,7 +69,7 @@ class TestBatchRepository(unittest.TestCase):
         self.database.rollback.assert_called_once()
 
     def test_existing_rows_return_zero(self):
-        self.cursor.fetchall.return_value = []
+        self.cursor.rowcount = 0
         self.assertEqual(self.repository.insert_many(self.objects(2)), 0)
         self.database.commit.assert_called_once()
 
@@ -83,3 +85,18 @@ class TestBatchRepository(unittest.TestCase):
             obj = self.objects(1)[0]
             self.assertIs(self.repository.insert(obj), True)
             self.assertIs(self.repository.insert(obj), False)
+
+    def test_configurable_size_keeps_one_commit_and_correct_conflict_count(self):
+        repository = SensorRepository(self.database, batch_size=2)
+        counts = iter((1, 2, 0))
+        self.execute.side_effect = lambda *args, **kwargs: setattr(self.cursor, "rowcount", next(counts))
+        self.assertEqual(repository.insert_many(self.objects(5)), 3)
+        self.assertEqual([len(call.args[2]) for call in self.execute.call_args_list], [2, 2, 1])
+        self.database.commit.assert_called_once()
+        self.cursor.fetchall.assert_not_called()
+
+    def test_invalid_size_is_rejected_before_connecting(self):
+        for size in (0, -1, 10001, True, 1.5, "500"):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                SensorRepository(self.database, batch_size=size)
+        self.database.connect.assert_not_called()

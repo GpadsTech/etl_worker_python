@@ -16,20 +16,24 @@ psql -h localhost -p 5433 -U USUARIO_MIGRACAO -d moringa -v ON_ERROR_STOP=1 -f a
 - 004: instantes de sensores e boias em `TIMESTAMPTZ`.
 - 005: auditoria administrativa de correções históricas (`etl_corrections`),
   sem ampliar permissões do ETL ou da IA.
+- 006: fontes, estações/pontos, observações externas, execuções, checkpoints e
+  rejeições; sem migrar o histórico Firebase.
 
-Em banco que já recebeu 000/001/002, executar 003, 004 e 005. A transferência usa
+Em banco que já recebeu 000/001/002, executar 003, 004, 005 e 006. A transferência usa
 `ALTER TABLE SET SCHEMA`, preservando linhas, chaves e índices, sem cópias em
 `public`. Se houver tabelas homônimas nos dois schemas, a migração aborta sem
 escolher ou apagar dados.
 
 `schema.sql` requer **psql** e inclui as migrações sem duplicar DDL. Ao detectar
-o schema privado já implantado, não reaplica a base pública: executa apenas 003/004/005,
+o schema privado já implantado, não reaplica a base pública: executa apenas 003/004/005/006,
 que aceitam reaplicação. Isso não substitui um histórico de versões. Após 003,
 não executar manualmente as migrações antigas 000/001/002: elas usam `public`.
 No SQL Editor do Supabase, aplicar somente as migrações pendentes individualmente.
-Se 004 já estiver aplicada, executar somente 005; a ingestão não depende da
-auditoria, mas a aplicação de correções exige essa tabela.
+Se 004 já estiver aplicada, aplicar somente as pendentes 005/006 conforme o uso.
+A ingestão Firebase não depende dessas tabelas adicionais: 005 habilita correção
+administrativa aceita, e 006, carga externa. As duas são independentes.
 Procedimento: [correção histórica](../../docs/firebase-incremental.md).
+Contrato e permissões externas: [conectores](../../docs/conectores.md).
 
 ## Contrato temporal
 
@@ -50,7 +54,7 @@ mostrar UTC ou outro fuso sem alterar o valor. Para hora local, consultar
 
 ## Perfis
 
-| Role de grupo | Medições | Checkpoints e rejeições | Estrutura |
+| Role de grupo | Medições Firebase | Checkpoints e rejeições Firebase | Estrutura |
 | --- | --- | --- | --- |
 | `etl_writer` | SELECT, INSERT | SELECT, INSERT, UPDATE | Sem alteração |
 | `ai_reader` | SELECT | Sem acesso | Sem alteração |

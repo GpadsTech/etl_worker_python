@@ -103,3 +103,31 @@ máquina, desconexão real da rede nem teste de capacidade em produção.
 `tests/legacy/test_bootstrap.py` está fora da suíte ativa. O bootstrap legado
 não é necessário para a primeira carga: o worker atual lê o histórico quando
 não há checkpoint.
+
+## Desempenho de gravação (T06)
+
+Os testes funcionais verificam contagem por `rowcount`, tamanho configurável,
+falha entre grupos, replay e leitura inválida no meio de um grupo. Eles não
+aprovam desempenho.
+
+O ensaio separado `app.operations.benchmark` usa tabelas comuns com WAL e índices,
+em schema próprio removido ao fim. Mede referência e proposta com dados iguais,
+local e Supabase separadamente, e registra 20 consultas aquecidas por equipamento.
+Exige acesso de criação de schema: usar perfil administrativo separado, sem
+alterar o `.env` da coleta. Procedimento e limitações:
+[comparação de desempenho](desempenho-lotes.md).
+O bootstrap legado ficou fora da T06 por decisão explícita.
+
+## Conectores externos (T07)
+
+- `python -m app.connectors.example` usa dados fictícios em memória, sem
+  credenciais, banco ou rede.
+- `tests.unit.test_connectors` cobre contrato, identidade, pontos, tempo/unidade
+  e regressões do adapter Firebase.
+- `tests.integration.test_connectors` repete colisão entre fontes, retomada e
+  rejeição em SQL TEMP. Falha entre observações e checkpoint desfaz a página.
+- A suíte de permissões inclui 006 e reaplicação apenas em cluster descartável.
+- Backup/restauração das tabelas externas é ensaio separado com administrador
+  e destino local descartável.
+
+Detalhes: [contrato comum](conectores.md).

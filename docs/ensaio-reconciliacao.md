@@ -74,6 +74,13 @@ se a tabela adicional estiver vazia no destino. Nunca omitir auditoria por falta
 de permissão: usar o perfil administrativo para backup após a 005.
 Ver [política de correção histórica](firebase-incremental.md).
 
+**Após a T07:** quando a 006 estiver instalada, o backup administrativo inclui
+as seis tabelas `external_*`. Fontes, execuções, pontos, observações, checkpoints
+e rejeições precisam ser recuperados juntos. A conferência Firebase não mistura
+esses registros com suas medições. O manifesto lista as tabelas presentes;
+backup antigo só aceita tabelas novas vazias no destino.
+Ver [contrato externo](conectores.md).
+
 ## 3. Conferir origem e destino
 
 ```bash

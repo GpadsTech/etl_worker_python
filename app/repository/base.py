@@ -5,9 +5,9 @@ Política de conflito: histórico append-only.
 
 A chave primária é ``(equipamento, firebase_id)`` e as inserções usam
 ``ON CONFLICT DO NOTHING``. O banco guarda a primeira versão recebida de
-    cada leitura; correções feitas no Firebase não são aplicadas pela coleta.
-    Correção administrativa explícita: ``app.reprocess_history correct``,
-    com auditoria transacional e sem conceder UPDATE ao runtime.
+cada leitura; correções feitas no Firebase não são aplicadas pela coleta.
+Correção administrativa explícita: ``app.reprocess_history correct``,
+com auditoria transacional e sem conceder UPDATE ao runtime.
 
 O firebase_id não é reutilizado dentro de um equipamento. Alterações de
 timestamp ou payload da mesma leitura não criam uma nova linha.
@@ -21,9 +21,18 @@ descartadas pela política de conflito.
 from psycopg2.extras import execute_values
 
 from app.database.connection import DatabaseConnection
+from app.config.config import config
 
 
+# Compatibilidade dos testes/consumidores antigos; o runtime lê a configuração.
 BATCH_SIZE = 500
+
+
+def configured_batch_size(value=None):
+    size = config.ETL_DB_BATCH_SIZE if value is None else value
+    if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 10000:
+        raise ValueError("ETL_DB_BATCH_SIZE deve estar entre 1 e 10000.")
+    return size
 
 
 class BaseRepository:
@@ -35,8 +44,9 @@ class BaseRepository:
     columns: tuple[str, ...] = ()
     conflict_columns: tuple[str, ...] = ()
 
-    def __init__(self, database: DatabaseConnection):
+    def __init__(self, database: DatabaseConnection, batch_size=None):
         self.database = database
+        self.batch_size = configured_batch_size(batch_size)
 
     def _values(self, obj) -> tuple:
         return tuple(
@@ -88,17 +98,16 @@ class BaseRepository:
             ({", ".join(self.columns)})
             VALUES %s
             ON CONFLICT ({", ".join(self.conflict_columns)})
-            DO NOTHING
-            RETURNING firebase_id;
+            DO NOTHING;
         """
 
         try:
 
             with connection.cursor() as cursor:
 
-                for start in range(0, len(objects), BATCH_SIZE):
+                for start in range(0, len(objects), self.batch_size):
 
-                    chunk = objects[start:start + BATCH_SIZE]
+                    chunk = objects[start:start + self.batch_size]
 
                     execute_values(
                         cursor,
@@ -107,7 +116,9 @@ class BaseRepository:
                         page_size=len(chunk),
                     )
 
-                    inserted += len(cursor.fetchall())
+                    # Uma instrução por chunk: rowcount já conta apenas inserts,
+                    # sem transferir todos os IDs pela rede (RETURNING).
+                    inserted += cursor.rowcount
 
             self.database.commit()
 

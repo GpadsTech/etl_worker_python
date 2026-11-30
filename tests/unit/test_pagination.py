@@ -108,7 +108,9 @@ class TestPagination(unittest.TestCase):
             self.assertEqual(config.ETL_PAGE_SIZE, 17)
             self.assertEqual(config.ETL_LOOKBACK_RECORDS, 0)
         for name, value in (("ETL_PAGE_SIZE", "0"), ("ETL_PAGE_SIZE", "10001"),
-                            ("ETL_LOOKBACK_RECORDS", "-1"), ("ETL_PAGE_SIZE", "no")):
+                            ("ETL_LOOKBACK_RECORDS", "-1"), ("ETL_PAGE_SIZE", "no"),
+                            ("ETL_DB_BATCH_SIZE", "0"), ("ETL_DB_BATCH_SIZE", "10001"),
+                            ("ETL_DB_BATCH_SIZE", "no")):
             with patch.dict("os.environ", {name: value}):
                 with self.assertRaises(ValueError):
                     Config()

@@ -20,11 +20,16 @@ foram consolidados. **Não coloque a senha de administrador no `.env` da coleta.
 | Banco | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_SCHEMA` |
 | Segurança da conexão | `POSTGRES_SSLMODE`, `POSTGRES_SSLROOTCERT` |
 | Limites do banco | `POSTGRES_CONNECT_TIMEOUT`, `POSTGRES_STATEMENT_TIMEOUT_MS`, `POSTGRES_LOCK_TIMEOUT_MS` |
-| Coleta | `ETL_INTERVAL_SECONDS`, `ETL_PAGE_SIZE`, `ETL_LOOKBACK_RECORDS` |
+| Coleta | `ETL_INTERVAL_SECONDS`, `ETL_PAGE_SIZE`, `ETL_LOOKBACK_RECORDS`, `ETL_DB_BATCH_SIZE` |
 
-O modelo contém as 16 opções da aplicação de forma explícita. O código continua tendo padrões
+O modelo contém as 17 opções da aplicação de forma explícita. O código continua tendo padrões
 para opções como tamanho de grupo e intervalo. Credenciais reais precisam ser
 preenchidas, nunca copiadas para o Git ou para mensagens públicas.
+
+`ETL_PAGE_SIZE` limita a busca no Firebase; `ETL_DB_BATCH_SIZE` limita os grupos
+enviados ao banco pelo worker. Os dois começam em 500. Uma página pode conter
+vários grupos de banco, mas um grupo não junta leituras de páginas futuras.
+Procedimento e limites: [comparação de desempenho](desempenho-lotes.md).
 
 No Supabase, usar o usuário restrito `etl_runtime.<project-ref>`, conexão direta
 ou pooler de sessão, `verify-full` e o certificado confiável do projeto.

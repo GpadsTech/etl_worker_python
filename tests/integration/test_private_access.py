@@ -68,6 +68,7 @@ class TestPrivateAccess(unittest.TestCase):
             cursor.execute(cls.migration)
             cursor.execute((root / "004_measurement_timestamptz.sql").read_text())
             cursor.execute((root / "005_historical_corrections.sql").read_text())
+            cursor.execute((root / "006_external_connectors.sql").read_text())
         cls.connection.commit()
 
     def setUp(self):
@@ -121,6 +122,46 @@ class TestPrivateAccess(unittest.TestCase):
                 cursor.execute("RESET ROLE")
             self.connection.commit()
 
+    def test_external_writer_and_reader_permissions_and_identity(self):
+        from app.connectors.example import fixtures
+        from app.connectors.pipeline import ExternalPipeline
+        from app.repository.external_repository import SqlExternalStore
+        from app.transformer.external import normalize_external
+
+        self.as_role("etl_writer")
+        store = SqlExternalStore(self.database, batch_size=2)
+        for connector in fixtures():
+            ExternalPipeline(store, page_size=2).run(connector, normalize_external)
+        with self.connection.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM external_observations")
+            self.assertEqual(cursor.fetchone()[0], 4)
+            cursor.execute(
+                "SELECT count(DISTINCT source_key), count(DISTINCT observation_key) "
+                "FROM external_observations WHERE original_id='123' AND unit='degC'"
+            )
+            self.assertEqual(cursor.fetchone(), (2, 1))
+        self.connection.commit()
+        for statement in (
+            "UPDATE external_observations SET value=0",
+            "DELETE FROM external_sources", "DELETE FROM external_rejections",
+            "TRUNCATE external_checkpoints",
+            "ALTER TABLE external_points ADD COLUMN forbidden INTEGER",
+        ):
+            self.denied(statement)
+        self.as_role("ai_reader")
+        for table in ("external_sources", "external_points", "external_observations",
+                      "external_runs", "external_checkpoints", "external_rejections"):
+            self.denied(f"SELECT * FROM {table}")
+
+    def test_external_migration_is_repeatable_without_changing_existing_rows(self):
+        with self.connection.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM external_observations")
+            before = cursor.fetchone()[0]
+            cursor.execute(Path("app/sql/migrations/006_external_connectors.sql").read_text())
+            cursor.execute("SELECT count(*) FROM external_observations")
+            self.assertEqual(cursor.fetchone()[0], before)
+        self.connection.commit()
+
     def test_abrupt_process_exit_after_commits_then_new_process_resumes(self):
         """Somente o cluster autorizado: os._exit não executa finally/close."""
         code = """
@@ -172,7 +213,9 @@ worker.database.close()
 
     def test_moving_tables_preserves_data_indexes_and_removes_public_objects(self):
         with self.connection.cursor() as cursor:
-            for table in ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections"):
+            for table in ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections",
+                          "external_sources", "external_points", "external_observations",
+                          "external_runs", "external_checkpoints", "external_rejections"):
                 cursor.execute("SELECT to_regclass(%s)", (f"public.{table}",))
                 self.assertIsNone(cursor.fetchone()[0])
                 cursor.execute("SELECT to_regclass(%s)", (f"etl_private.{table}",))
@@ -232,7 +275,9 @@ worker.database.close()
     def test_data_api_roles_have_no_schema_or_table_access(self):
         for role in ("anon", "authenticated", "service_role"):
             self.as_role(role)
-            for table in ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections"):
+            for table in ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections",
+                          "external_sources", "external_points", "external_observations",
+                          "external_runs", "external_checkpoints", "external_rejections"):
                 with self.subTest(role=role, table=table):
                     self.denied(f"SELECT * FROM etl_private.{table}")
             with self.connection.cursor() as cursor:

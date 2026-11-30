@@ -15,7 +15,7 @@ import tempfile
 
 from app.config.config import config
 from app.database.connection import DatabaseConnection
-from app.operations.reconcile import digest, read_tables, write_private
+from app.operations.reconcile import BACKUP_OPTIONAL_TABLES, digest, read_tables, write_private
 
 
 IMAGE = "postgres:18.7"
@@ -158,11 +158,12 @@ def restore_empty_local(backup, confirmed=False):
                 "--no-privileges", "/artifacts/data.dump",
             ], readonly=True)
             after = fingerprints(read_tables(connection, include_audit=True))
-            # Backups anteriores à 005 não têm auditoria; aceitar só se vazia.
-            if "etl_corrections" not in manifest["tables"]:
-                audit = after.pop("etl_corrections", {"count": 0})
-                if audit["count"]:
-                    raise ValueError("Auditoria inesperada após restauração.")
+            # Backups anteriores não têm as tabelas novas; aceitar só se vazias.
+            for table in BACKUP_OPTIONAL_TABLES:
+                if table not in manifest["tables"]:
+                    extra = after.pop(table, {"count": 0})
+                    if extra["count"]:
+                        raise ValueError("Tabela opcional inesperada após restauração.")
             if after != manifest["tables"]:
                 raise ValueError("Conteúdo restaurado diverge do manifesto; preservar para inspeção.")
             return {"passed": True, "tables": after}

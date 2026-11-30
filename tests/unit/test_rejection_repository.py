@@ -50,6 +50,13 @@ class TestRejectionRepository(unittest.TestCase):
         self.database.commit.assert_called_once()
         self.database.rollback.assert_not_called()
 
+    def test_configured_size_also_applies_to_rejections_without_partial_commits(self):
+        repository = RejectionRepository(self.database, batch_size=2)
+        repository.save_many([self.rejection()] * 5)
+        self.assertEqual([call.kwargs["page_size"] for call in self.execute.call_args_list], [2, 2, 1])
+        self.database.commit.assert_called_once()
+        self.database.rollback.assert_not_called()
+
     def test_page_failure_rolls_back(self):
         self.execute.side_effect = [None, RuntimeError("segunda página")]
         with self.assertRaisesRegex(RuntimeError, "segunda página"):

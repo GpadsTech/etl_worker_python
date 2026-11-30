@@ -35,6 +35,37 @@ class PaginationScenarios:
         self.assertEqual(self.restart().process_sensors(), (0, 0, 0, 0))
         self.assertEqual(self.count(), 5)
 
+    def test_database_groups_are_independent_from_source_page_size(self):
+        worker = self.prepare_source()
+        worker.page_size = 5
+        worker.db_batch_size = 2
+        with patch.object(worker.sensor_repository, "insert_many",
+                          wraps=worker.sensor_repository.insert_many) as insert:
+            self.assertEqual(worker.process_sensors(), (5, 5, 0, 0))
+        self.assertEqual([len(call.args[0]) for call in insert.call_args_list], [2, 2, 1])
+        self.assertEqual(worker.checkpoints.get("sensores", "EST"), key(5))
+
+    def test_failure_in_later_database_group_preserves_commits_but_not_page_checkpoint(self):
+        worker = self.prepare_source()
+        worker.page_size = 5
+        worker.db_batch_size = 2
+        insert = worker.sensor_repository.insert_many
+        calls = 0
+
+        def fail_second(objects):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise RuntimeError("controlled database group failure")
+            return insert(objects)
+
+        with patch.object(worker.sensor_repository, "insert_many", side_effect=fail_second):
+            self.assertEqual(worker.process_sensors(), (4, 2, 0, 2))
+        self.assertEqual(self.count(), 2)
+        self.assertIsNone(worker.checkpoints.get("sensores", "EST"))
+        self.assertEqual(self.restart().process_sensors(), (5, 3, 2, 0))
+        self.assertEqual(self.count(), 5)
+
     def test_interruption_after_commit_before_checkpoint_replays_safely(self):
         worker = self.prepare_source()
         with patch.object(worker.checkpoints, "set", side_effect=KeyboardInterrupt):

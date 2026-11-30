@@ -26,6 +26,10 @@ SOURCES = {
     "boias": (BuoyRepository, normalize_buoy, "buoy_id"),
 }
 TABLES = ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections")
+BACKUP_OPTIONAL_TABLES = (
+    "etl_corrections", "external_sources", "external_points", "external_runs",
+    "external_observations", "external_checkpoints", "external_rejections",
+)
 
 
 def canonical(value):
@@ -147,15 +151,17 @@ def expected_rows(snapshot):
 
 
 def read_tables(connection, schema=None, include_audit=False):
+    """include_audit é o flag legado do backup: inclui todas as tabelas opcionais."""
     schema = schema or config.POSTGRES_SCHEMA
     result = {}
     with connection.cursor() as cursor:
         cursor.execute("SET LOCAL TIME ZONE 'UTC'")
         tables = TABLES
         if include_audit:
-            cursor.execute("SELECT to_regclass(%s)", (f"{schema}.etl_corrections",))
-            if cursor.fetchone()[0] is not None:
-                tables += ("etl_corrections",)
+            for table in BACKUP_OPTIONAL_TABLES:
+                cursor.execute("SELECT to_regclass(%s)", (f"{schema}.{table}",))
+                if cursor.fetchone()[0] is not None:
+                    tables += (table,)
         for table in tables:
             cursor.execute(sql.SQL("SELECT to_jsonb(t) FROM {}.{} t").format(
                 sql.Identifier(schema), sql.Identifier(table),

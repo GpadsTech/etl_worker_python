@@ -184,7 +184,7 @@ class TestDatabaseConfig(unittest.TestCase):
     def test_single_example_lists_every_application_setting_without_credentials(self):
         example = dotenv_values(PROJECT_ROOT / ".env.example")
         self.assertEqual(set(example), set(vars(Config())))
-        self.assertEqual(len(example), 16)
+        self.assertEqual(len(example), 17)
         self.assertEqual(example["POSTGRES_SSLMODE"], "verify-full")
         self.assertEqual(example["POSTGRES_PASSWORD"], "PREENCHA_A_SENHA_DO_ETL_SUPABASE")
         for old in (".env.etl.example", ".env.supabase.example", ".env.supabase.etl.example"):

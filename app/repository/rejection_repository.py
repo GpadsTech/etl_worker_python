@@ -4,12 +4,13 @@ from psycopg2.extras import Json, execute_values
 
 from app.database.connection import DatabaseConnection
 from app.models.rejection import Rejection
-from app.repository.base import BATCH_SIZE
+from app.repository.base import configured_batch_size
 
 
 class RejectionRepository:
-    def __init__(self, database: DatabaseConnection):
+    def __init__(self, database: DatabaseConnection, batch_size=None):
         self.database = database
+        self.batch_size = configured_batch_size(batch_size)
 
     def existing_ids(self, source, device_id, ids):
         if not ids:
@@ -31,8 +32,8 @@ class RejectionRepository:
         connection = self.database.connect()
         try:
             with connection.cursor() as cursor:
-                for start in range(0, len(rejections), BATCH_SIZE):
-                    chunk = rejections[start:start + BATCH_SIZE]
+                for start in range(0, len(rejections), self.batch_size):
+                    chunk = rejections[start:start + self.batch_size]
                     execute_values(
                         cursor,
                         """

@@ -42,3 +42,14 @@ class TestBatchTransaction(TemporaryDatabaseTestCase):
         with self.assertRaises(NotNullViolation):
             self.repository.insert_many(objects)
         self.assertEqual(self.count(), 0)
+
+    def test_configured_groups_count_only_new_rows_in_real_sql(self):
+        repository = SensorRepository(self.database, batch_size=2)
+        objects = [
+            Sensor(str(i), "EST_TEST", datetime(2026, 8, 20))
+            for i in range(6)
+        ]
+        self.assertEqual(repository.insert_many(objects[:2]), 2)
+        self.assertEqual(repository.insert_many(objects), 4)
+        self.assertEqual(repository.insert_many(objects), 0)
+        self.assertEqual(self.count(), 6)
