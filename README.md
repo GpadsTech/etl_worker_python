@@ -140,7 +140,7 @@ etl_worker_python/
 │   │   ├── sensor_repository.py       # INSERT de sensores (fluxo principal)
 │   │   └── buoy_repository.py         # INSERT de boias (fluxo principal)
 │   ├── sql/
-│   │   ├── migrations/                # Migrações versionadas 000–006
+│   │   ├── migrations/                # Migrações versionadas 000–007
 │   │   ├── README.md                  # Aplicação das migrações e permissões
 │   │   └── schema.sql                 # Entrada psql que inclui as migrações
 │   ├── transformer/
@@ -247,6 +247,19 @@ python -m app.connectors.example
 ```
 
 Contrato, chave única e regras de carga: [guia de conectores](docs/conectores.md).
+
+O **conector histórico INMET (T08)** já pode ler o pacote anual oficial,
+com cache, procedência e recorte de 30–90 dias. Demonstração real: temperatura
+da A001/Brasília em 1–30/01/2025, seleção geográfica **provisória**.
+Não entra automaticamente no loop Firebase. Prévia sem gravação:
+
+```bash
+python -m app.operations.inmet --year 2025 --stations A001 \
+  --start 2025-01-01 --end 2025-01-31
+```
+
+Unidades, UTC, defasagem, download e atualização: [manual INMET](docs/inmet.md).
+`--load` grava explicitamente; alterações históricas exigem aprovação e auditoria 007.
 
 ## 🚀 Instalação e execução local
 
@@ -421,7 +434,7 @@ docker compose ps
 O serviço fica acessível apenas na máquina local. Os dados ficam no volume
 `postgres18_data`, separado do banco antigo. O schema é criado automaticamente
 **somente na primeira inicialização com volume vazio**: `schema.sql` executa as
-migrações 000/001/002/003/004/005/006 automaticamente. Dados do banco anterior não são importados.
+migrações 000/001/002/003/004/005/006/007 automaticamente. Dados do banco anterior não são importados.
 Não reutilize o volume antigo nem execute `docker compose down -v` se quiser
 preservar os dados.
 
@@ -433,8 +446,8 @@ docker compose down
 
 #### Banco sem Docker ou já existente
 
-Execute a entrada `psql`: em banco novo, aplica 000 → 001 → 002 → 003 → 004 → 005 → 006;
-quando as tabelas já estão em `etl_private`, executa somente 003/004/005/006.
+Execute a entrada `psql`: em banco novo, aplica 000 → 001 → 002 → 003 → 004 → 005 → 006 → 007;
+quando as tabelas já estão em `etl_private`, executa somente 003/004/005/006/007.
 Interrompe em caso de erro. O exemplo abaixo é **somente para a alternativa local**,
 com credencial administrativa separada. Para o Supabase já preparado, aplicar
 apenas migrações pendentes usando o administrador, não o usuário do `.env`:
@@ -463,6 +476,7 @@ psql -h localhost -p 5433 -U etl_local -d moringa -v ON_ERROR_STOP=1 -f app/sql/
 psql -h localhost -p 5433 -U etl_local -d moringa -v ON_ERROR_STOP=1 -f app/sql/migrations/004_measurement_timestamptz.sql
 psql -h localhost -p 5433 -U etl_local -d moringa -v ON_ERROR_STOP=1 -f app/sql/migrations/005_historical_corrections.sql
 psql -h localhost -p 5433 -U etl_local -d moringa -v ON_ERROR_STOP=1 -f app/sql/migrations/006_external_connectors.sql
+psql -h localhost -p 5433 -U etl_local -d moringa -v ON_ERROR_STOP=1 -f app/sql/migrations/007_inmet_revisions.sql
 ```
 
 Os comandos individuais acima são alternativa ao `schema.sql`, não uma etapa
@@ -470,7 +484,7 @@ adicional. Toda a definição está nas migrações; `schema.sql` apenas as incl
 `\ir`, portanto requer **psql**, não execução direta por psycopg2 ou pelo SQL Editor.
 No SQL Editor do Supabase, executar o conteúdo das migrações individualmente em ordem.
 Não há executor com histórico automático: registrar externamente as versões
-aplicadas. Depois da 003, `schema.sql` detecta a transferência e executa apenas 003/004/005/006,
+aplicadas. Depois da 003, `schema.sql` detecta a transferência e executa apenas 003/004/005/006/007,
 sem recriar as tabelas em `public`. Não reaplicar manualmente 000/001/002 após essa
 etapa. Executar com o ETL parado, não a cada inicialização.
 
@@ -649,7 +663,7 @@ roles e objetos permanentes. Consulte [TESTING.md](docs/TESTING.md) para detalhe
 - Proteção contra duplicatas via `ON CONFLICT DO NOTHING`.
 - Logs e contadores por ciclo.
 - Tratamento de falhas por registro.
-- PostgreSQL puro, migrações versionadas 000–006 e tabelas privadas em `etl_private`.
+- PostgreSQL puro, migrações versionadas 000–007 e tabelas privadas em `etl_private`.
 - Login restrito do ETL e role de leitura de medições para uma futura aplicação de IA.
 - TLS com validação de certificado/hostname, timeouts e schema configurados na sessão.
 - Datas com fuso de origem `America/Sao_Paulo` e medições em `TIMESTAMPTZ`.
@@ -661,7 +675,7 @@ roles e objetos permanentes. Consulte [TESTING.md](docs/TESTING.md) para detalhe
 - Comparação por chave e por todos os valores persistidos, incluindo contagens
   por equipamento/dia, extremos de horário, nulos e amostras.
 - Backup somente de dados e restauração com conferência das tabelas do manifesto
-  (quatro originais; auditoria com 005 e seis tabelas externas com 006, quando instaladas).
+  (quatro originais; auditoria 005, seis tabelas externas 006 e revisões 007, quando instaladas).
 - Ensaio em banco descartável de delta controlado, retomada, releitura sem
   duplicação, bloqueio de outro processo e retorno a partir do backup.
 

@@ -16,6 +16,7 @@ htmlcov/
 !/config-private/supabase-admin.env.example
 !/config-private/local-admin.env.example
 !/config-private/local-etl.env.example
+/data-private/
 # Credenciais, chaves e anexos locais
 credentials/
 **/credentials/

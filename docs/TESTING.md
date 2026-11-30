@@ -131,3 +131,14 @@ O bootstrap legado ficou fora da T06 por decisão explícita.
   e destino local descartável.
 
 Detalhes: [contrato comum](conectores.md).
+
+## INMET histórico (T08)
+
+- `tests.unit.test_inmet`: ZIP/CSV reduzido com válido, ausente e malformado;
+  download/cache, limites, repetição, datas, codificação e atualização.
+- `tests.integration.test_inmet`: SQL TEMP com replay e revisão recusada/aceita;
+  falha de auditoria ou checkpoint desfaz também a alteração.
+- Permissões descartáveis cobrem migração 007 e carga/replay INMET com writer
+  restrito. A primeira carga não depende da auditoria 007.
+- Dados oficiais não são baixados pela suíte; o ensaio real separado usa o cache
+  privado, sem versionar o ZIP. Ver [manual](inmet.md).

@@ -18,22 +18,25 @@ psql -h localhost -p 5433 -U USUARIO_MIGRACAO -d moringa -v ON_ERROR_STOP=1 -f a
   sem ampliar permissões do ETL ou da IA.
 - 006: fontes, estações/pontos, observações externas, execuções, checkpoints e
   rejeições; sem migrar o histórico Firebase.
+- 007: auditoria administrativa das revisões de novas publicações INMET.
+  A primeira carga INMET só exige 006. Não amplia o acesso do writer.
 
-Em banco que já recebeu 000/001/002, executar 003, 004, 005 e 006. A transferência usa
+Em banco que já recebeu 000/001/002, executar as pendentes 003–007. A transferência usa
 `ALTER TABLE SET SCHEMA`, preservando linhas, chaves e índices, sem cópias em
 `public`. Se houver tabelas homônimas nos dois schemas, a migração aborta sem
 escolher ou apagar dados.
 
 `schema.sql` requer **psql** e inclui as migrações sem duplicar DDL. Ao detectar
-o schema privado já implantado, não reaplica a base pública: executa apenas 003/004/005/006,
+o schema privado já implantado, não reaplica a base pública: executa apenas 003–007,
 que aceitam reaplicação. Isso não substitui um histórico de versões. Após 003,
 não executar manualmente as migrações antigas 000/001/002: elas usam `public`.
 No SQL Editor do Supabase, aplicar somente as migrações pendentes individualmente.
-Se 004 já estiver aplicada, aplicar somente as pendentes 005/006 conforme o uso.
+Se 004 já estiver aplicada, aplicar somente as pendentes 005/006/007 conforme o uso.
 A ingestão Firebase não depende dessas tabelas adicionais: 005 habilita correção
 administrativa aceita, e 006, carga externa. As duas são independentes.
 Procedimento: [correção histórica](../../docs/firebase-incremental.md).
 Contrato e permissões externas: [conectores](../../docs/conectores.md).
+Formato e atualização INMET: [manual](../../docs/inmet.md).
 
 ## Contrato temporal
 

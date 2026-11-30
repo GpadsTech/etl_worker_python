@@ -127,6 +127,11 @@ Cadastros de fonte/ponto também não mudam automaticamente.
 Correção e reprocessamento de rejeições externas são assuntos futuros, não
 atualizações silenciosas desta entrega.
 
+**Extensão T08:** o INMET tem CLI própria para pacote anual real e revisão
+administrativa explícita de uma nova publicação, com auditoria 007.
+Isso não muda a política genérica do T07 nem o Firebase.
+Ver [manual INMET](inmet.md).
+
 ## Transformação e confirmação
 
 O transformador recebe cópia do registro e devolve observações, sem rede/SQL.

@@ -13,3 +13,4 @@ SELECT to_regclass('etl_private.sensor_data') IS NOT NULL AS private_schema_read
 \ir migrations/004_measurement_timestamptz.sql
 \ir migrations/005_historical_corrections.sql
 \ir migrations/006_external_connectors.sql
+\ir migrations/007_inmet_revisions.sql

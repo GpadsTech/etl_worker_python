@@ -29,6 +29,7 @@ TABLES = ("sensor_data", "buoy_data", "etl_checkpoint", "etl_rejections")
 BACKUP_OPTIONAL_TABLES = (
     "etl_corrections", "external_sources", "external_points", "external_runs",
     "external_observations", "external_checkpoints", "external_rejections",
+    "external_observation_revisions",
 )
 
 

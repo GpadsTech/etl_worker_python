@@ -123,8 +123,14 @@ class SqlExternalStore:
                         except (DataError, IntegrityError) as error:
                             cursor.execute("ROLLBACK TO SAVEPOINT external_record")
                             rejected.append((record.raw, "sql_" + type(error).__name__))
+                        except BaseException:
+                            cursor.execute("ROLLBACK TO SAVEPOINT external_record")
+                            raise
                         finally:
                             cursor.execute("RELEASE SAVEPOINT external_record")
+                except BaseException:
+                    cursor.execute("ROLLBACK TO SAVEPOINT external_bulk")
+                    raise
                 finally:
                     cursor.execute("RELEASE SAVEPOINT external_bulk")
                 self._bulk(cursor, """

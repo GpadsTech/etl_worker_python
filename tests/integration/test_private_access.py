@@ -69,6 +69,7 @@ class TestPrivateAccess(unittest.TestCase):
             cursor.execute((root / "004_measurement_timestamptz.sql").read_text())
             cursor.execute((root / "005_historical_corrections.sql").read_text())
             cursor.execute((root / "006_external_connectors.sql").read_text())
+            cursor.execute((root / "007_inmet_revisions.sql").read_text())
         cls.connection.commit()
 
     def setUp(self):
@@ -106,6 +107,42 @@ class TestPrivateAccess(unittest.TestCase):
                 ("ai_reader", False, False, False, False, False, False),
                 ("etl_writer", False, False, False, False, False, False),
             ])
+
+    def test_inmet_revision_audit_remains_admin_only_and_repeatable(self):
+        with self.connection.cursor() as cursor:
+            cursor.execute(Path("app/sql/migrations/007_inmet_revisions.sql").read_text())
+        self.connection.commit()
+        for role in ("etl_writer", "ai_reader", "anon", "authenticated", "service_role"):
+            self.as_role(role)
+            self.denied("SELECT * FROM etl_private.external_observation_revisions")
+            self.denied("INSERT INTO etl_private.external_observation_revisions DEFAULT VALUES")
+            with self.connection.cursor() as cursor:
+                cursor.execute("RESET ROLE")
+            self.connection.commit()
+
+    def test_inmet_first_load_and_replay_use_restricted_writer(self):
+        import tempfile
+        from app.connectors.inmet import InmetConnector
+        from app.connectors.pipeline import ExternalPipeline
+        from app.repository.inmet_repository import InmetSqlStore
+        from app.transformer.inmet import normalize_inmet
+        from tests.unit.test_inmet import make_archive
+        self.as_role("etl_writer")
+        with tempfile.TemporaryDirectory() as folder:
+            connector = InmetConnector(make_archive(Path(folder) / "a.zip"),
+                                       ["A001"], "2025-01-01", "2025-01-31")
+            pipeline = ExternalPipeline(InmetSqlStore(self.database))
+            pipeline.run(connector, normalize_inmet)
+            from dataclasses import replace
+            from app.connectors.offline import OfflineConnector
+            replay = OfflineConnector(replace(connector.metadata, stream_key="restricted-replay"),
+                                      next(connector.pages(cursor=None)).records)
+            pipeline.run(replay, normalize_inmet)
+            with self.connection.cursor() as cursor:
+                cursor.execute("SELECT count(*) FROM external_observations WHERE source_key=%s",
+                               (connector.metadata.source_key,))
+                self.assertEqual(cursor.fetchone()[0], 1)
+            self.connection.commit()
 
     def test_correction_audit_is_admin_only_and_migration_is_repeatable(self):
         with self.connection.cursor() as cursor:
