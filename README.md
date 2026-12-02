@@ -261,6 +261,11 @@ python -m app.operations.inmet --year 2025 --stations A001 \
 Unidades, UTC, defasagem, download e atualização: [manual INMET](docs/inmet.md).
 `--load` grava explicitamente; alterações históricas exigem aprovação e auditoria 007.
 
+**T09 — APAC:** a investigação confirmou acesso e paginação, mas não aprovou
+a integração neste ciclo por pendências de horário, identidade e reutilização.
+NASA POWER foi selecionada para a T10, ainda sem conector implementado.
+Ver [decisão e evidências](docs/apac-decisao.md).
+
 ## 🚀 Instalação e execução local
 
 ### 1. Pré-requisitos
