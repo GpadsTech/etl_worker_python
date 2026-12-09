@@ -12,13 +12,13 @@ class TestPostgreSQLSchema(unittest.TestCase):
     def test_sql_scripts_do_not_depend_on_timescaledb(self):
         for path in SQL_ROOT.rglob("*.sql"):
             with self.subTest(script=path.name):
-                sql = path.read_text().lower()
+                sql = path.read_text(encoding="utf-8").lower()
                 self.assertNotIn("timescaledb", sql)
                 self.assertNotIn("create_hypertable", sql)
                 self.assertIsNone(re.search(r"\bcreate\s+extension\b", sql))
 
     def test_bootstrap_preserves_measurement_identity_and_time_indexes(self):
-        sql = (SQL_ROOT / "migrations/000_initial_schema.sql").read_text()
+        sql = (SQL_ROOT / "migrations/000_initial_schema.sql").read_text(encoding="utf-8")
         for device in ("sensor_id", "buoy_id"):
             with self.subTest(device=device):
                 self.assertIn(f"PRIMARY KEY ({device}, firebase_id)", sql)
@@ -27,12 +27,12 @@ class TestPostgreSQLSchema(unittest.TestCase):
         self.assertEqual(sql.count("timestamp TIMESTAMP NOT NULL"), 2)
 
     def test_timezone_conversion_is_explicit_and_versioned(self):
-        sql = (SQL_ROOT / "migrations/004_measurement_timestamptz.sql").read_text()
+        sql = (SQL_ROOT / "migrations/004_measurement_timestamptz.sql").read_text(encoding="utf-8")
         self.assertIn("TYPE TIMESTAMPTZ USING timestamp AT TIME ZONE ''America/Sao_Paulo''", sql)
         self.assertIn("timestamp with time zone", sql)
 
     def test_psql_entrypoint_only_includes_versioned_migrations_in_order(self):
-        sql = (SQL_ROOT / "schema.sql").read_text()
+        sql = (SQL_ROOT / "schema.sql").read_text(encoding="utf-8")
         includes = re.findall(r"^\\ir (.+)$", sql, re.MULTILINE)
         self.assertEqual(includes, [
             f"migrations/{path.name}"

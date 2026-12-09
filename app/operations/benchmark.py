@@ -93,7 +93,7 @@ class IsolatedDatabase(DatabaseConnection):
 
 def rss_mib():
     # Memória residente do processo Python, não do servidor PostgreSQL.
-    for line in Path("/proc/self/status").read_text().splitlines():
+    for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
         if line.startswith("VmRSS:"):
             return int(line.split()[1]) / 1024
     raise RuntimeError("VmRSS indisponível.")
@@ -282,7 +282,7 @@ def run(args):
         raise ValueError("Escolha saída nova; preservar medições anteriores.")
     output.mkdir(parents=True, mode=0o700)
     before = time.perf_counter()
-    objects, description = dataset(json.loads(Path(args.snapshot).read_text()), args.records)
+    objects, description = dataset(json.loads(Path(args.snapshot).read_text(encoding="utf-8")), args.records)
     description["normalization_seconds"] = time.perf_counter() - before
     description["normalized_sha256"] = digest({
         source: [canonical(asdict(obj)) for obj in rows] for source, rows in objects.items()

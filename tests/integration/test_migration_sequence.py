@@ -25,7 +25,7 @@ class TestMigrationSequence(unittest.TestCase):
     def apply_migrations(self):
         for path in self.migrations:
             # Mesmo DDL, mas sem criar ou consultar tabelas permanentes.
-            sql = path.read_text().replace(
+            sql = path.read_text(encoding="utf-8").replace(
                 "CREATE TABLE IF NOT EXISTS", "CREATE TEMP TABLE IF NOT EXISTS",
             ).replace("public.sensor_data", "pg_temp.sensor_data").replace(
                 "public.buoy_data", "pg_temp.buoy_data",

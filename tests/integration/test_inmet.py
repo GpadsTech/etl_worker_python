@@ -20,7 +20,7 @@ class TestInmetSQL(TemporaryDatabaseTestCase):
         with self.database.connect().cursor() as cursor:
             for filename, delimiter in [("006_external_connectors.sql", "-- Access policy:"),
                                         ("007_inmet_revisions.sql", "REVOKE ALL")]:
-                ddl = Path("app/sql/migrations", filename).read_text().split(delimiter)[0]
+                ddl = Path("app/sql/migrations", filename).read_text(encoding="utf-8").split(delimiter)[0]
                 ddl = ddl.replace("CREATE TABLE IF NOT EXISTS etl_private.", "CREATE TEMP TABLE ")
                 cursor.execute(ddl.replace("etl_private.", "pg_temp."))
         self.database.commit()
@@ -28,8 +28,8 @@ class TestInmetSQL(TemporaryDatabaseTestCase):
         self.addCleanup(self.directory.cleanup)
         self.store = InmetSqlStore(self.database, batch_size=2)
         self.pipeline = ExternalPipeline(self.store, page_size=2)
-        self.initial = self.connector("initial.zip", FIXTURE.read_text())
-        self.changed = self.connector("changed.zip", FIXTURE.read_text().replace("20,8", "21,8"))
+        self.initial = self.connector("initial.zip", FIXTURE.read_text(encoding="utf-8"))
+        self.changed = self.connector("changed.zip", FIXTURE.read_text(encoding="utf-8").replace("20,8", "21,8"))
 
     def connector(self, name, content):
         artifact = make_archive(Path(self.directory.name) / name, content)

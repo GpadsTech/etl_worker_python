@@ -121,8 +121,8 @@ class TestRejectionRepository(unittest.TestCase):
 
     def test_schema_reuses_rejections_migration_without_duplicate_ddl(self):
         root = Path(__file__).resolve().parents[2]
-        schema = (root / "app/sql/schema.sql").read_text()
-        migration = (root / "app/sql/migrations/001_etl_rejections.sql").read_text()
+        schema = (root / "app/sql/schema.sql").read_text(encoding="utf-8")
+        migration = (root / "app/sql/migrations/001_etl_rejections.sql").read_text(encoding="utf-8")
         table = "CREATE TABLE IF NOT EXISTS etl_rejections"
         self.assertIn(r"\ir migrations/001_etl_rejections.sql", schema)
         self.assertIn(table, migration)

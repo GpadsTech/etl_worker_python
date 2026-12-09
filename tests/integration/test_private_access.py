@@ -41,7 +41,7 @@ class TestPrivateAccess(unittest.TestCase):
         cls.addClassCleanup(cls.database.close)
         cls.connection = cls.database.connect()
         root = Path(__file__).resolve().parents[2] / "app/sql/migrations"
-        cls.migration = (root / "003_private_access.sql").read_text()
+        cls.migration = (root / "003_private_access.sql").read_text(encoding="utf-8")
         with cls.connection.cursor() as cursor:
             cursor.execute("SELECT to_regclass('etl_private.sensor_data'), to_regclass('public.sensor_data')")
             if any(cursor.fetchone()):
@@ -50,7 +50,7 @@ class TestPrivateAccess(unittest.TestCase):
         cls.connection.commit()
         for path in sorted(root.glob("00[0-2]_*.sql")):
             with cls.connection.cursor() as cursor:
-                cursor.execute(path.read_text())
+                cursor.execute(path.read_text(encoding="utf-8"))
             cls.connection.commit()
         with cls.connection.cursor() as cursor:
             # Simula grants automáticos da Data API em tabelas originalmente públicas.
@@ -66,10 +66,10 @@ class TestPrivateAccess(unittest.TestCase):
         cls.connection.commit()
         with cls.connection.cursor() as cursor:
             cursor.execute(cls.migration)
-            cursor.execute((root / "004_measurement_timestamptz.sql").read_text())
-            cursor.execute((root / "005_historical_corrections.sql").read_text())
-            cursor.execute((root / "006_external_connectors.sql").read_text())
-            cursor.execute((root / "007_inmet_revisions.sql").read_text())
+            cursor.execute((root / "004_measurement_timestamptz.sql").read_text(encoding="utf-8"))
+            cursor.execute((root / "005_historical_corrections.sql").read_text(encoding="utf-8"))
+            cursor.execute((root / "006_external_connectors.sql").read_text(encoding="utf-8"))
+            cursor.execute((root / "007_inmet_revisions.sql").read_text(encoding="utf-8"))
         cls.connection.commit()
 
     def setUp(self):
@@ -110,7 +110,7 @@ class TestPrivateAccess(unittest.TestCase):
 
     def test_inmet_revision_audit_remains_admin_only_and_repeatable(self):
         with self.connection.cursor() as cursor:
-            cursor.execute(Path("app/sql/migrations/007_inmet_revisions.sql").read_text())
+            cursor.execute(Path("app/sql/migrations/007_inmet_revisions.sql").read_text(encoding="utf-8"))
         self.connection.commit()
         for role in ("etl_writer", "ai_reader", "anon", "authenticated", "service_role"):
             self.as_role(role)
@@ -146,7 +146,7 @@ class TestPrivateAccess(unittest.TestCase):
 
     def test_correction_audit_is_admin_only_and_migration_is_repeatable(self):
         with self.connection.cursor() as cursor:
-            cursor.execute(Path("app/sql/migrations/005_historical_corrections.sql").read_text())
+            cursor.execute(Path("app/sql/migrations/005_historical_corrections.sql").read_text(encoding="utf-8"))
         self.connection.commit()
         for role in ("etl_writer", "ai_reader", "anon", "authenticated", "service_role"):
             self.as_role(role)
@@ -194,7 +194,7 @@ class TestPrivateAccess(unittest.TestCase):
         with self.connection.cursor() as cursor:
             cursor.execute("SELECT count(*) FROM external_observations")
             before = cursor.fetchone()[0]
-            cursor.execute(Path("app/sql/migrations/006_external_connectors.sql").read_text())
+            cursor.execute(Path("app/sql/migrations/006_external_connectors.sql").read_text(encoding="utf-8"))
             cursor.execute("SELECT count(*) FROM external_observations")
             self.assertEqual(cursor.fetchone()[0], before)
         self.connection.commit()

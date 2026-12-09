@@ -145,7 +145,7 @@ class TestReconciliation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "daily.csv"
             write_daily_csv(path, self.report())
-            self.assertIn("2026-08-20,2,2,0", path.read_text())
+            self.assertIn("2026-08-20,2,2,0", path.read_text(encoding="utf-8"))
 
     def test_nonempty_restore_target_is_refused_before_running_docker(self):
         with tempfile.TemporaryDirectory() as directory:

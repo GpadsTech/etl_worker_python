@@ -24,7 +24,7 @@ class TestIdentityMigration(TemporaryDatabaseTestCase):
             "app/sql/migrations/002_device_reading_identity.sql"
         )
         # Executar exatamente o SQL versionado, apenas redirecionando as tabelas.
-        self.migration = path.read_text().replace("public.sensor_data", "pg_temp.sensor_data")
+        self.migration = path.read_text(encoding="utf-8").replace("public.sensor_data", "pg_temp.sensor_data")
         self.migration = self.migration.replace("public.buoy_data", "pg_temp.buoy_data")
 
     def test_migration_preserves_rows_and_can_be_reapplied(self):

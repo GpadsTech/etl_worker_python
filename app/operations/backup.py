@@ -135,7 +135,7 @@ def restore_empty_local(backup, confirmed=False):
     if not confirmed or config.POSTGRES_HOST not in LOOPBACK:
         raise ValueError("Restauração exige confirmação e host local descartável.")
     backup = Path(backup)
-    manifest = json.loads((backup / "manifest.json").read_text())
+    manifest = json.loads((backup / "manifest.json").read_text(encoding="utf-8"))
     if manifest["kind"] != "data_only" or manifest["schema"] != config.POSTGRES_SCHEMA:
         raise ValueError("Manifesto incompatível com o destino.")
     if file_hash(backup / "data.dump") != manifest["archive_sha256"]:

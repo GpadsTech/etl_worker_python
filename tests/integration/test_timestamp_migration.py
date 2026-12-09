@@ -24,7 +24,7 @@ class TestTimestampMigration(TemporaryDatabaseTestCase):
         path = Path(__file__).resolve().parents[2] / (
             "app/sql/migrations/004_measurement_timestamptz.sql"
         )
-        self.migration = path.read_text().replace("etl_private.", "pg_temp.")
+        self.migration = path.read_text(encoding="utf-8").replace("etl_private.", "pg_temp.")
 
     def test_conversion_preserves_instant_in_any_session_timezone_and_on_reapply(self):
         with self.connection.cursor() as cursor:

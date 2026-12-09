@@ -128,7 +128,7 @@ class InmetDownloadCache:
         pointer = folder / "manifest.json"
         if not pointer.exists():
             return None
-        manifest = json.loads(pointer.read_text())
+        manifest = json.loads(pointer.read_text(encoding="utf-8"))
         sha = manifest.get("sha256", "")
         if (len(sha) != 64 or any(char not in "0123456789abcdef" for char in sha)
                 or manifest.get("url") != url or manifest.get("year") != year):

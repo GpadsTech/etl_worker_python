@@ -22,7 +22,7 @@ MEMBER = "2025/INMET_CO_DF_A001_BRASILIA_01-01-2025_A_31-12-2025.CSV"
 
 
 def make_archive(path, fixture=None):
-    content = FIXTURE.read_text() if fixture is None else fixture
+    content = FIXTURE.read_text(encoding="utf-8") if fixture is None else fixture
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
         zipped.writestr(MEMBER, content.encode("latin-1"))
     return InmetArtifact(path, {
@@ -71,7 +71,7 @@ class TestInmet(unittest.TestCase):
         first = list(self.connector.pages(cursor=None, page_size=2))
         self.assertEqual(len(list(self.connector.pages(cursor=first[0].cursor_after, page_size=2))), 1)
         artifact = make_archive(Path(self.directory.name) / "new.zip",
-                                FIXTURE.read_text().replace("20,8", "21,8"))
+                                FIXTURE.read_text(encoding="utf-8").replace("20,8", "21,8"))
         other = InmetConnector(artifact, ["A001"], "2025-01-01", "2025-01-31")
         new = list(other.pages(cursor=first[-1].cursor_after, page_size=2))
         old_obs = next(normalize_inmet(first[0].records[0]))
@@ -94,7 +94,7 @@ class TestInmet(unittest.TestCase):
 
     def test_unknown_unit_time_header_and_missing_station_refused(self):
         artifact = make_archive(Path(self.directory.name) / "unknown.zip",
-                                FIXTURE.read_text().replace("(°C)", "(K)"))
+                                FIXTURE.read_text(encoding="utf-8").replace("(°C)", "(K)"))
         with self.assertRaises(ContractError):
             read_station(artifact.path, "A001")
         with self.assertRaises(ContractError):
@@ -110,13 +110,13 @@ class TestInmet(unittest.TestCase):
             list(self.connector.pages(cursor={"offset": -1}))
 
     def test_outside_window_duplicate_and_invalid_dates(self):
-        content = FIXTURE.read_text() + "2025/02/01;0000 UTC;22;\n"
+        content = FIXTURE.read_text(encoding="utf-8") + "2025/02/01;0000 UTC;22;\n"
         artifact = make_archive(Path(self.directory.name) / "outside.zip", content)
         connector = InmetConnector(artifact, ["A001"], "2025-01-01", "2025-01-31")
         self.assertEqual(sum(len(p.records) for p in connector.pages(cursor=None)), 3)
         for changed in [
-            FIXTURE.read_text() + "2025/01/01;0000 UTC;22;\n",
-            FIXTURE.read_text().replace("2025/01/01", "data-invalida", 1),
+            FIXTURE.read_text(encoding="utf-8") + "2025/01/01;0000 UTC;22;\n",
+            FIXTURE.read_text(encoding="utf-8").replace("2025/01/01", "data-invalida", 1),
         ]:
             artifact = make_archive(Path(self.directory.name) / "bad.zip", changed)
             with self.assertRaises(ContractError):
@@ -128,7 +128,7 @@ class TestInmet(unittest.TestCase):
             with self.assertRaises(ContractError):
                 read_station(self.artifact.path, "A001")
         with zipfile.ZipFile(self.artifact.path, "a") as zipped:
-            zipped.writestr("other_A001_duplicate.CSV", FIXTURE.read_text().encode("latin-1"))
+            zipped.writestr("other_A001_duplicate.CSV", FIXTURE.read_text(encoding="utf-8").encode("latin-1"))
         with self.assertRaises(ContractError):
             read_station(self.artifact.path, "A001")
 
@@ -201,7 +201,7 @@ class TestInmetDownload(unittest.TestCase):
     def test_new_version_preserves_old_object_and_concurrent_lock_refused(self):
         first = self.cache.obtain(2025)
         changed = make_archive(Path(self.directory.name) / "changed.zip",
-                               FIXTURE.read_text().replace("20,8", "21,8"))
+                               FIXTURE.read_text(encoding="utf-8").replace("20,8", "21,8"))
         self.opener.open.side_effect = lambda *a, **kw: Response(changed.path.read_bytes())
         new = self.cache.obtain(2025, refresh=True)
         self.assertNotEqual(first.sha256, new.sha256)

@@ -16,7 +16,7 @@ class TestHistoricalCorrections(TemporaryDatabaseTestCase):
     def setUp(self):
         super().setUp()
         # Mesma definição da migração, mas confinada ao schema TEMP.
-        ddl = Path("app/sql/migrations/005_historical_corrections.sql").read_text()
+        ddl = Path("app/sql/migrations/005_historical_corrections.sql").read_text(encoding="utf-8")
         ddl = ddl[ddl.index("CREATE TABLE"):ddl.index("REVOKE ALL")]
         ddl = ddl.replace("CREATE TABLE IF NOT EXISTS etl_private.", "CREATE TEMP TABLE ")
         with self.database.connect().cursor() as cursor:

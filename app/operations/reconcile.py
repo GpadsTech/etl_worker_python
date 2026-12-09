@@ -57,7 +57,7 @@ def write_private(path, value):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Os artefatos contêm dados reais e não devem ser publicados.
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as output:
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
         json.dump(canonical(value), output, ensure_ascii=False, indent=2, allow_nan=False)
     path.chmod(0o600)
 
@@ -324,7 +324,7 @@ def main():
                   {table: r["actual"]["count"] for table, r in report["tables"].items()})
         if args.previous:
             write_private(output / "delta.json", snapshot_delta(
-                json.loads(Path(args.previous).read_text()), before,
+                json.loads(Path(args.previous).read_text(encoding="utf-8")), before,
             ))
         write_daily_csv(output / "daily.csv", reports["full"])
         raise SystemExit(0 if all(r["passed"] for r in reports.values()) else 1)
@@ -334,7 +334,7 @@ def main():
 
 def write_daily_csv(path, report):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", newline="") as output:
+    with os.fdopen(fd, "w", newline="", encoding="utf-8") as output:
         writer = csv.writer(output)
         writer.writerow(("table", "equipment", "day_America_Sao_Paulo",
                          "firebase_count", "postgres_count", "difference"))

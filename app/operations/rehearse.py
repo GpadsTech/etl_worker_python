@@ -102,7 +102,7 @@ def child(env_file, module, *arguments):
 def actor(args):
     if config.POSTGRES_HOST not in LOOPBACK or not config.POSTGRES_DB.startswith("t04_"):
         raise ValueError("Ator exige banco local descartável com prefixo t04_.")
-    snapshot = select_scope(json.loads(Path(args.snapshot).read_text()), args.per_device)
+    snapshot = select_scope(json.loads(Path(args.snapshot).read_text(encoding="utf-8")), args.per_device)
     if args.withhold_last:
         snapshot = {
             source: {
@@ -129,7 +129,7 @@ def actor(args):
                     ENV_FILE, "app.operations.rehearse", "actor",
                     "--snapshot", args.snapshot, "--action", "probe", "--output", args.output,
                 )
-            result = json.loads(Path(args.output).read_text())
+            result = json.loads(Path(args.output).read_text(encoding="utf-8"))
             if result["pid"] == os.getpid() or not result["blocked"]:
                 raise ValueError("Disputa de processos não comprovada.")
             result["holder_pid"] = os.getpid()
@@ -201,7 +201,7 @@ def run_rehearsal(args):
         if withheld:
             arguments += ["--withhold-last", "1"]
         child(env_file, "app.operations.rehearse", *arguments)
-        return json.loads(Path(target).read_text())
+        return json.loads(Path(target).read_text(encoding="utf-8"))
 
     try:
         docker(
@@ -257,7 +257,7 @@ def run_rehearsal(args):
                 "second_process_blocked": lock["blocked"],
                 "passed": all(r["passed"] for r in (baseline, delta, resumed, replay, recovered)),
             }
-        summary["snapshot_sha256"] = digest(json.loads(Path(snapshot).read_text()))
+        summary["snapshot_sha256"] = digest(json.loads(Path(snapshot).read_text(encoding="utf-8")))
         summary["delta_kind"] = "controlled: last key per device withheld from baseline; no Firebase writes"
         write_private(output / "summary.json", summary)
         print(json.dumps(summary, indent=2))

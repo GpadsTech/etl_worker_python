@@ -21,7 +21,7 @@ from tests.integration.temporary_database import TemporaryDatabaseTestCase
 class TestExternalSQL(ExternalScenarios, TemporaryDatabaseTestCase):
     def setUp(self):
         super().setUp()
-        ddl = Path("app/sql/migrations/006_external_connectors.sql").read_text()
+        ddl = Path("app/sql/migrations/006_external_connectors.sql").read_text(encoding="utf-8")
         ddl = ddl.split("-- Access policy:")[0]
         ddl = ddl.replace("CREATE TABLE IF NOT EXISTS etl_private.", "CREATE TEMP TABLE ")
         ddl = ddl.replace("etl_private.", "pg_temp.")
