@@ -89,9 +89,8 @@ class Config:
             "POSTGRES_LOCK_TIMEOUT_MS", 5000, 0, 2147483647,
         )
 
-        self.ETL_INTERVAL_SECONDS = int(
-            os.getenv("ETL_INTERVAL_SECONDS") or 60
-        )
+        # Negativo derrubaria o loop em time.sleep; 0 viraria espera ativa.
+        self.ETL_INTERVAL_SECONDS = self._integer("ETL_INTERVAL_SECONDS", 60, 1, 86400)
         self.ETL_PAGE_SIZE = self._integer("ETL_PAGE_SIZE", 500, 1, 10000)
         self.ETL_LOOKBACK_RECORDS = self._integer("ETL_LOOKBACK_RECORDS", 1000, 0, 10000)
         self.ETL_DB_BATCH_SIZE = self._integer("ETL_DB_BATCH_SIZE", 500, 1, 10000)

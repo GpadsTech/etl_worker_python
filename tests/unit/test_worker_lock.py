@@ -5,6 +5,8 @@ from unittest.mock import MagicMock, Mock, patch
 
 from psycopg2 import OperationalError
 
+from app.config.config import config
+
 from app.database.connection import (
     DatabaseConnection,
     ETL_LOCK_KEY,
@@ -18,6 +20,12 @@ class TestWorkerLock(unittest.TestCase):
     def setUp(self):
         self.connection = self.session()
         self.cursor = self.connection.cursor.return_value.__enter__.return_value
+        # Offline: não exigir POSTGRES_* do .env para validar parâmetros.
+        parameters_patch = patch.object(
+            config, "database_parameters", return_value={"dbname": "offline"},
+        )
+        parameters_patch.start()
+        self.addCleanup(parameters_patch.stop)
         connect_patch = patch(
             "app.database.connection.psycopg2.connect", return_value=self.connection,
         )

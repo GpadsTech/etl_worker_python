@@ -189,8 +189,10 @@ class TestReconciliation(unittest.TestCase):
                 with patch("app.operations.backup.tempfile.TemporaryDirectory", wraps=factory) as create:
                     with service_profile(parameters) as folder:
                         self.assertTrue((folder / "service.conf").is_file())
-                        self.assertEqual((folder / "service.conf").stat().st_mode & 0o777, 0o600)
-                        self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+                        # O Windows não aplica modos POSIX; backup exige Linux.
+                        if os.name != "nt":
+                            self.assertEqual((folder / "service.conf").stat().st_mode & 0o777, 0o600)
+                            self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
                     self.assertIsNone(create.call_args.kwargs["dir"])
         self.assertFalse(folder.exists())
 

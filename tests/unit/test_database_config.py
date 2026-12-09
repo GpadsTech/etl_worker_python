@@ -22,6 +22,8 @@ class TestDatabaseConfig(unittest.TestCase):
             "POSTGRES_DB": "test_db",
             "POSTGRES_USER": "test_user",
             "POSTGRES_PASSWORD": "test_password",
+            # Sem PATH o Windows não encontra executáveis como o git.
+            "PATH": os.environ.get("PATH", ""),
         }, clear=True)
         environment.start()
         self.addCleanup(environment.stop)
@@ -98,6 +100,16 @@ class TestDatabaseConfig(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         Config().database_parameters()
 
+    def test_interval_must_be_positive_integer_up_to_one_day(self):
+        self.assertEqual(Config().ETL_INTERVAL_SECONDS, 60)
+        for value in ("-1", "0", "86401", "abc"):
+            with self.subTest(value=value):
+                os.environ["ETL_INTERVAL_SECONDS"] = value
+                with self.assertRaisesRegex(ValueError, "ETL_INTERVAL_SECONDS"):
+                    Config()
+        os.environ["ETL_INTERVAL_SECONDS"] = "300"
+        self.assertEqual(Config().ETL_INTERVAL_SECONDS, 300)
+
     def test_invalid_tls_mode_is_rejected_without_echoing_value(self):
         os.environ["POSTGRES_SSLMODE"] = "secret-invalid-value"
         with self.assertRaisesRegex(ValueError, "^POSTGRES_SSLMODE inválido"):
@@ -173,7 +185,8 @@ class TestDatabaseConfig(unittest.TestCase):
 
     def test_default_env_is_loaded_from_project_root_not_current_directory(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            # resolve(): no Windows o TEMP pode usar nome curto (ex.: COMPUT~1).
+            root = Path(directory).resolve()
             (root / ".env").write_text("POSTGRES_USER=restricted_default\nETL_PAGE_SIZE=37\n")
             with patch.dict(os.environ, {}, clear=True):
                 path = load_environment(root)
@@ -230,7 +243,7 @@ class TestDatabaseConfig(unittest.TestCase):
 
     def test_external_file_replaces_default_instead_of_merging_admin_and_runtime(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             (root / ".env").write_text("POSTGRES_USER=default_user\nETL_PAGE_SIZE=37\n")
             external = root / "maintenance.env"
             external.write_text("POSTGRES_USER=maintenance_user\n")
@@ -270,7 +283,7 @@ class TestDatabaseConfig(unittest.TestCase):
     def test_rehearsal_child_does_not_inherit_active_supabase_configuration(self):
         from app.operations.rehearse import child
         with tempfile.TemporaryDirectory() as directory:
-            profile = Path(directory) / "disposable.env"
+            profile = Path(directory).resolve() / "disposable.env"
             profile.write_text("POSTGRES_HOST=127.0.0.1\n")
             with patch.dict(os.environ, {
                 "POSTGRES_HOST": "active-supabase",

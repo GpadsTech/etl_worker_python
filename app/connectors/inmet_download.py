@@ -1,7 +1,7 @@
 """Cache controlado dos ZIPs anuais oficiais: HTTPS, limites e objetos por hash."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
-import fcntl
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -14,6 +14,40 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
+
+class LockBusyError(RuntimeError):
+    """Outro processo já possui a trava do arquivo."""
+
+
+@contextmanager
+def exclusive_file_lock(path):
+    """Trava exclusiva e não bloqueante, liberada ao sair (POSIX e Windows)."""
+    with Path(path).open("a") as lock:
+        os.chmod(lock.name, 0o600)
+        try:
+            if os.name == "nt":
+                # Trava o primeiro byte; o Windows permite travar além do fim.
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
+            # flock ocupado: BlockingIOError; msvcrt ocupado: PermissionError (EACCES).
+            raise LockBusyError(path) from None
+        try:
+            yield lock
+        finally:
+            if os.name == "nt":
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 OFFICIAL_LISTING = "https://portal.inmet.gov.br/dadoshistoricos"
@@ -188,13 +222,11 @@ class InmetDownloadCache:
     def obtain(self, year, *, refresh=False):
         official_url(year)
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with (self.directory / f".{year}.lock").open("a") as lock:
-            os.chmod(lock.name, 0o600)
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise RuntimeError("Outro download já usa este ano no cache; tentar depois.") from None
-            return self._obtain_locked(year, refresh=refresh)
+        try:
+            with exclusive_file_lock(self.directory / f".{year}.lock"):
+                return self._obtain_locked(year, refresh=refresh)
+        except LockBusyError:
+            raise RuntimeError("Outro download já usa este ano no cache; tentar depois.") from None
 
     def _obtain_locked(self, year, *, refresh=False):
         url = official_url(year)

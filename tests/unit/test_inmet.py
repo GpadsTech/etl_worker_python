@@ -9,7 +9,9 @@ import zipfile
 
 from app.connectors.contracts import ContractError, RawRecord
 from app.connectors.inmet import InmetConnector, read_station
-from app.connectors.inmet_download import InmetArtifact, InmetDownloadCache, file_hash, official_url
+from app.connectors.inmet_download import (
+    InmetArtifact, InmetDownloadCache, exclusive_file_lock, file_hash, official_url,
+)
 from app.connectors.memory import MemoryExternalStore
 from app.connectors.pipeline import ExternalPipeline
 from app.transformer.inmet import normalize_inmet
@@ -197,7 +199,6 @@ class TestInmetDownload(unittest.TestCase):
                 official_url(year)
 
     def test_new_version_preserves_old_object_and_concurrent_lock_refused(self):
-        import fcntl
         first = self.cache.obtain(2025)
         changed = make_archive(Path(self.directory.name) / "changed.zip",
                                FIXTURE.read_text().replace("20,8", "21,8"))
@@ -206,7 +207,6 @@ class TestInmetDownload(unittest.TestCase):
         self.assertNotEqual(first.sha256, new.sha256)
         self.assertTrue(first.path.exists())
         self.assertEqual(file_hash(first.path), first.sha256)
-        with (self.cache.directory / ".2025.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with exclusive_file_lock(self.cache.directory / ".2025.lock"):
             with self.assertRaises(RuntimeError):
                 self.cache.obtain(2025)

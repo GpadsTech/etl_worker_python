@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+from app.config.config import config
 from app.worker.etl_worker import ETLWorker
 from tests.integration.temporary_database import (
     TemporaryDatabase,
@@ -18,6 +19,12 @@ class TestTemporaryDatabase(unittest.TestCase):
         self.connection = MagicMock()
         self.connection.closed = False
         self.cursor = self.connection.cursor.return_value.__enter__.return_value
+        # Offline: não exigir POSTGRES_* do .env para validar parâmetros.
+        parameters_patch = patch.object(
+            config, "database_parameters", return_value={"dbname": "offline"},
+        )
+        parameters_patch.start()
+        self.addCleanup(parameters_patch.stop)
         self.connect_patch = patch(
             "app.database.connection.psycopg2.connect", return_value=self.connection,
         )

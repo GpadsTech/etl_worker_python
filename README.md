@@ -270,15 +270,15 @@ Ver [decisão e evidências](docs/apac-decisao.md).
 
 ### 1. Pré-requisitos
 
-- Python compatível com as dependências do projeto. A execução e os testes foram
-  validados com **Python 3.14.4**; outras versões exigem validação de instalação
-  e testes antes de uso.
+- **Python 3.12 a 3.14** (versão de referência em `.python-version`). A execução
+  e os testes foram validados com **Python 3.14.4**. O código exige 3.12 ou
+  superior; as dependências fixadas ainda não têm pacotes para o 3.15.
 - Git.
 - Banco PostgreSQL, local ou no Supabase, sem extensões adicionais.
 - Projeto Firebase Realtime Database acessível.
 - Uma **chave de conta de serviço** com as permissões adequadas, fornecida de forma segura pela equipe responsável.
-- Base de fusos IANA disponível para `America/Sao_Paulo`. Em sistemas sem essa
-  base, como algumas instalações Windows, instalar `tzdata` no ambiente virtual.
+- Base de fusos IANA para `America/Sao_Paulo`: o pacote `tzdata` já está em
+  `requirements.txt`, pois o Windows não fornece essa base ao `zoneinfo`.
 - Docker com Compose para o banco local, se escolhido. As ferramentas de backup
   e ensaio operacional requerem **Linux com Docker**, incluindo rede host e
   permissão para usar o daemon. Não pressupor suporte nativo delas no Windows/macOS.
@@ -325,11 +325,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Confira a versão com `python --version`. Se a base IANA não estiver disponível:
-
-```bash
-python -m pip install tzdata
-```
+Confira a versão com `python --version` (3.12 a 3.14). No Windows com mais de
+uma versão instalada, crie o ambiente com `py -3.14 -m venv .venv`.
 
 ### 5. Configure as variáveis de ambiente
 
