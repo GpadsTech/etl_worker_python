@@ -1,0 +1,63 @@
+{
+    "type": "Feature",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            -34.951,
+            -8.059,
+            67.48
+        ]
+    },
+    "properties": {
+        "parameter": {
+            "T2M": {
+                "20261101": 27.9,
+                "20261102": 27.56,
+                "20261103": 27.34,
+                "20261104": 27.45,
+                "20261105": 27.34,
+                "20261106": 27.77,
+                "20261107": 27.81
+            },
+            "PRECTOTCORR": {
+                "20261101": 0.03,
+                "20261102": 0.23,
+                "20261103": 1.9,
+                "20261104": 0.25,
+                "20261105": 0.15,
+                "20261106": 0.19,
+                "20261107": 0.31
+            }
+        }
+    },
+    "header": {
+        "title": "NASA/POWER Source Native Resolution Daily Data",
+        "api": {
+            "version": "v2.10.5",
+            "name": "POWER Daily API"
+        },
+        "sources": [
+            "MERRA2",
+            "GEOSIT"
+        ],
+        "fill_value": -999.0,
+        "time_standard": "UTC",
+        "start": "20261101",
+        "end": "20261107"
+    },
+    "messages": [],
+    "parameters": {
+        "T2M": {
+            "units": "C",
+            "longname": "Temperature at 2 Meters"
+        },
+        "PRECTOTCORR": {
+            "units": "mm/day",
+            "longname": "Precipitation Corrected"
+        }
+    },
+    "times": {
+        "data": 0.219,
+        "process": 0.01
+    }
+}
