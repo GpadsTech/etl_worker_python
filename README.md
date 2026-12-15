@@ -269,12 +269,50 @@ Ver [decisão e evidências](docs/apac-decisao.md).
 O **leitor NASA POWER (ETL-M2)** lê uma resposta diária por ponto já salva
 (`T2M` e `PRECTOTCORR`, em UTC) e gera uma observação por dia e variável.
 O código de ausência (`-999`) vira a rejeição `missing_nasa_power_value`, e
-chuva zero continua zero. Ainda não grava no banco. Prévia sem gravação:
+chuva zero continua zero. Sem opções, é só uma prévia em memória:
 
 ```bash
 python -m app.operations.nasa_power \
   --file tests/fixtures/nasa_power_recife_20261101_20261107_utc.json
 ```
+
+`--load` grava o mesmo arquivo nas tabelas `external_*` (migração 006) do banco
+do perfil ativo, usando o `SqlExternalStore` comum, e mostra quantas linhas
+entraram e o total da fonte no banco. `--read` lista o que foi gravado em ordem
+de data (`--point -8.059,-34.951` filtra um ponto):
+
+```bash
+python -m app.operations.nasa_power \
+  --file tests/fixtures/nasa_power_recife_20261101_20261107_utc.json --load
+python -m app.operations.nasa_power --read --point -8.059,-34.951
+```
+
+Repetir a carga com o mesmo ponto e as mesmas datas não duplica linhas: o mesmo
+arquivo já concluído não é relido (checkpoint), e uma nova captura é relida, mas
+a chave única `(source_key, observation_key)` impede novas cópias. Dias com
+`-999` vão para `external_rejections`, também sem repetir.
+
+`--fetch` faz uma consulta pequena direto na API (até 31 dias, sempre UTC e só
+`T2M`/`PRECTOTCORR`), salva a resposta em `data-private/nasa_power/` (fora do
+Git) e em seguida mostra a prévia ou, com `--load`, grava no banco:
+
+```bash
+python -m app.operations.nasa_power --fetch --latitude -8.059 --longitude -34.951 \
+  --start 20261201 --end 20261203 --load
+```
+
+Falhas terminam com uma mensagem curta (`ERRO: ...`) e código de saída 2, sem
+alterar o que já foi salvo:
+
+| Falha | Comportamento |
+|---|---|
+| NASA fora do ar (HTTP 429/5xx, tempo esgotado, sem conexão) | Até 3 tentativas; depois "NASA POWER indisponível agora". O banco nem é aberto |
+| Resposta sem os dados esperados (página HTML, outro período) | Não repete nem salva o arquivo |
+| Consulta recusada (ex.: HTTP 422) | Mostra a mensagem da própria NASA, sem repetir |
+| Banco indisponível (Supabase pausado, rede, senha) | "Banco de dados indisponível"; as linhas já gravadas não mudam e o arquivo baixado continua salvo, com o comando para repetir a carga |
+
+Cada arquivo baixado é validado num temporário antes de ganhar nome definitivo;
+uma falha nunca deixa arquivo pela metade.
 
 ### Tarefas avulsas (`app/operations/`)
 
@@ -284,7 +322,7 @@ para ver todas as opções.
 | Comando | O que faz | Grava algo? | Detalhes |
 |---|---|---|---|
 | `python -m app.operations.inmet` | Prévia ou carga de um recorte do histórico INMET | Só com `--load` | [manual INMET](docs/inmet.md) |
-| `python -m app.operations.nasa_power --file ARQUIVO` | Prévia de uma resposta NASA POWER salva (`--json` para saída em JSON) | Não | Seção acima |
+| `python -m app.operations.nasa_power --file ARQUIVO` | Prévia de uma resposta NASA POWER salva; `--fetch` consulta a API, `--load` grava, `--read` lê em ordem de data (`--json` para saída em JSON) | Só com `--load` (`--fetch` salva o arquivo em `data-private/`) | Seção acima |
 | `python -m app.operations.reconcile --output PASTA` | Compara Firebase e PostgreSQL, sem alterar nenhum dos dois | Só os relatórios na pasta | [reconciliação](docs/ensaio-reconciliacao.md) |
 | `python -m app.operations.backup {backup,restore} --directory PASTA` | Backup só de dados (`pg_dump`) com manifesto e SHA-256; restauração apenas em banco local vazio | Sim (`restore` exige `--confirm-empty-local`) | [reconciliação](docs/ensaio-reconciliacao.md) |
 | `python -m app.operations.rehearse {run,actor}` | Ensaio em cluster descartável: restaura o backup e testa carga, delta, replay e retorno | Só no cluster descartável | [reconciliação](docs/ensaio-reconciliacao.md) |
