@@ -263,8 +263,36 @@ Unidades, UTC, defasagem, download e atualização: [manual INMET](docs/inmet.md
 
 **T09 — APAC:** a investigação confirmou acesso e paginação, mas não aprovou
 a integração neste ciclo por pendências de horário, identidade e reutilização.
-NASA POWER foi selecionada para a T10, ainda sem conector implementado.
+NASA POWER foi selecionada para a T10.
 Ver [decisão e evidências](docs/apac-decisao.md).
+
+O **leitor NASA POWER (ETL-M2)** lê uma resposta diária por ponto já salva
+(`T2M` e `PRECTOTCORR`, em UTC) e gera uma observação por dia e variável.
+O código de ausência (`-999`) vira a rejeição `missing_nasa_power_value`, e
+chuva zero continua zero. Ainda não grava no banco. Prévia sem gravação:
+
+```bash
+python -m app.operations.nasa_power \
+  --file tests/fixtures/nasa_power_recife_20261101_20261107_utc.json
+```
+
+### Tarefas avulsas (`app/operations/`)
+
+Comandos executados à mão, fora do ciclo do worker. Use `--help` em cada um
+para ver todas as opções.
+
+| Comando | O que faz | Grava algo? | Detalhes |
+|---|---|---|---|
+| `python -m app.operations.inmet` | Prévia ou carga de um recorte do histórico INMET | Só com `--load` | [manual INMET](docs/inmet.md) |
+| `python -m app.operations.nasa_power --file ARQUIVO` | Prévia de uma resposta NASA POWER salva (`--json` para saída em JSON) | Não | Seção acima |
+| `python -m app.operations.reconcile --output PASTA` | Compara Firebase e PostgreSQL, sem alterar nenhum dos dois | Só os relatórios na pasta | [reconciliação](docs/ensaio-reconciliacao.md) |
+| `python -m app.operations.backup {backup,restore} --directory PASTA` | Backup só de dados (`pg_dump`) com manifesto e SHA-256; restauração apenas em banco local vazio | Sim (`restore` exige `--confirm-empty-local`) | [reconciliação](docs/ensaio-reconciliacao.md) |
+| `python -m app.operations.rehearse {run,actor}` | Ensaio em cluster descartável: restaura o backup e testa carga, delta, replay e retorno | Só no cluster descartável | [reconciliação](docs/ensaio-reconciliacao.md) |
+| `python -m app.operations.benchmark` | Mede o desempenho da gravação em grupos (requer Linux e credencial administrativa separada) | Em schema temporário, removido ao fim | [desempenho](docs/desempenho-lotes.md) |
+
+As tarefas que usam credencial administrativa recebem um arquivo próprio por
+`ETL_ENV_FILE` (por exemplo `config-private/supabase-admin.env`). Nunca eleve
+as permissões do `.env` da coleta.
 
 ## 🚀 Instalação e execução local
 
