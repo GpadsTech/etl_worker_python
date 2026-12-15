@@ -1,16 +1,20 @@
-"""ETL-M2: leitura do JSON NASA POWER salvo, sem rede nem banco."""
+"""NASA POWER: leitura do JSON salvo e opções do comando, sem rede nem banco."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from app.connectors.contracts import ContractError, RawRecord
 from app.connectors.memory import MemoryExternalStore
 from app.connectors.nasa_power import NasaPowerFileConnector
 from app.connectors.pipeline import ExternalPipeline
-from app.operations.nasa_power import preview
+from app.operations.nasa_power import READ_QUERY, main, preview
 from app.transformer.nasa_power import normalize_nasa_power
 
 
@@ -185,6 +189,47 @@ class TestNasaPower(unittest.TestCase):
         })
         self.assertEqual({row["data"] for row in rows},
                          {f"2026-11-0{day}" for day in range(1, 8)})
+
+    def run_main(self, *argv):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["nasa_power", *argv]), redirect_stdout(output):
+            main()
+        return output.getvalue()
+
+    def test_preview_never_opens_the_database(self):
+        with patch("app.database.connection.DatabaseConnection") as database:
+            text = self.run_main("--file", str(FIXTURE))
+        database.assert_not_called()
+        self.assertIn("nada gravado", text)
+
+    def test_load_and_read_use_the_database_and_close_it(self):
+        result = {"run_id": "r", "status": "succeeded", "file_sha256": "x", "records_seen": 14,
+                  "inserted": 14, "existing": 0, "rejected": 0,
+                  "totals": {"observations": 14, "rejections": 0}}
+        with patch("app.database.connection.DatabaseConnection") as database, \
+                patch("app.operations.nasa_power.load", return_value=result) as load:
+            text = self.run_main("--file", str(FIXTURE), "--load")
+        load.assert_called_once_with(str(FIXTURE), database.return_value)
+        database.return_value.close.assert_called_once()
+        self.assertIn("inseridos: 14", text)
+        self.assertIn("Total NASA POWER no banco: 14", text)
+        with patch("app.database.connection.DatabaseConnection") as database, \
+                patch("app.operations.nasa_power.read_stored", return_value=[]) as read:
+            self.run_main("--read", "--point", "-8.059,-34.951")
+        read.assert_called_once_with(database.return_value, "-8.059,-34.951")
+        database.return_value.close.assert_called_once()
+
+    def test_invalid_option_combinations_are_refused(self):
+        for argv in ([], ["--load"], ["--read", "--file", str(FIXTURE)],
+                     ["--read", "--load"], ["--file", str(FIXTURE), "--point", "1,2"]):
+            with self.subTest(argv=argv):
+                with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                    self.run_main(*argv)
+
+    def test_read_query_orders_by_date(self):
+        query = " ".join(READ_QUERY.split())
+        self.assertIn("ORDER BY o.observed_start, o.variable", query)
+        self.assertIn("p.cell_id = %(point)s", query)
 
 
 if __name__ == "__main__":
